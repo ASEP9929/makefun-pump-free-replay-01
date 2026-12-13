@@ -134,18 +134,18 @@ function sellOrder(mint: string, tokenAmount: bigint): Order {
 function score(c: Coin, slot: number): number {
   if (c.price <= 0 || c.complete || c.creatorSold) return -1;
   const age = slot - c.bornSlot;
-  if (age < 3 || age > 3000) return -1; // skip instant snipes and stale coins
+  if (age < 3 || age > 4500) return -1; // skip instant snipes and stale coins
   if (c.trades < 12 || c.buyers.size < 10) return -1;
-  if (c.realReserve < 8 * LAMPORTS) return -1; // curve too thin to exit
+  if (c.realReserve < 5 * LAMPORTS) return -1; // curve too thin to exit
   const flow = c.buyVol + c.sellVol;
-  if (flow < 1.5 * LAMPORTS) return -1;
+  if (flow < 1.0 * LAMPORTS) return -1;
   const buyShare = c.buyVol / flow;
   if (buyShare < 0.75) return -1;
   const mom = c.firstPrice > 0 ? c.price / c.firstPrice : 1;
   if (mom < 1.4 || mom > 3.0) return -1; // moving, not already vertical
   if (slot - c.dumpSlot < 200 && c.dumpSlot >= 0) return -1;
   if (c.peakPrice > 0 && c.price < c.peakPrice * 0.82) return -1; // not a falling knife
-  const fresh = Math.max(0, 1 - age / 3000);
+  const fresh = Math.max(0, 1 - age / 4500);
   return buyShare * 2 + Math.min(2, Math.log10(flow / LAMPORTS + 1) * 2)
     + Math.min(1.5, (mom - 1)) + fresh + Math.min(1, c.buyers.size / 40);
 }
