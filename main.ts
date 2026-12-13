@@ -134,17 +134,18 @@ function sellOrder(mint: string, tokenAmount: bigint): Order {
 function score(c: Coin, slot: number): number {
   if (c.price <= 0 || c.complete || c.creatorSold) return -1;
   const age = slot - c.bornSlot;
-  if (age < 3 || age > 9000) return -1; // skip instant snipes and stale coins
-  if (c.trades < 6 || c.buyers.size < 4) return -1;
-  if (c.realReserve < 2 * LAMPORTS) return -1; // curve too thin to exit
+  if (age < 3 || age > 4500) return -1; // skip instant snipes and stale coins
+  if (c.trades < 12 || c.buyers.size < 8) return -1;
+  if (c.realReserve < 5 * LAMPORTS) return -1; // curve too thin to exit
   const flow = c.buyVol + c.sellVol;
-  if (flow < 0.4 * LAMPORTS) return -1;
+  if (flow < 1.0 * LAMPORTS) return -1;
   const buyShare = c.buyVol / flow;
-  if (buyShare < 0.62) return -1;
+  if (buyShare < 0.72) return -1;
   const mom = c.firstPrice > 0 ? c.price / c.firstPrice : 1;
-  if (mom < 1.15 || mom > 6) return -1; // moving, not already vertical
+  if (mom < 1.3 || mom > 3.5) return -1; // moving, not already vertical
   if (slot - c.dumpSlot < 200 && c.dumpSlot >= 0) return -1;
-  const fresh = Math.max(0, 1 - age / 9000);
+  if (c.peakPrice > 0 && c.price < c.peakPrice * 0.82) return -1; // not a falling knife
+  const fresh = Math.max(0, 1 - age / 4500);
   return buyShare * 2 + Math.min(2, Math.log10(flow / LAMPORTS + 1) * 2)
     + Math.min(1.5, (mom - 1)) + fresh + Math.min(1, c.buyers.size / 40);
 }
@@ -210,12 +211,12 @@ function decide(msg: any): Order[] {
     let sellFrac = 0;
     if (flatten || c?.complete || c?.creatorSold) sellFrac = 1;
     else if (c && c.dumpSlot >= 0 && slot - c.dumpSlot < 30) sellFrac = 1;
-    else if (pnl <= -0.30) sellFrac = 1; // stop-loss
-    else if (pnl >= 2.0) sellFrac = 1; // take the win
-    else if (pnl >= 0.8 && !meta.partialTaken) sellFrac = 0.5;
-    else if (meta.peakPrice > 0 && price > 0 && pnl > 0.4 && price < meta.peakPrice * 0.65) sellFrac = 1; // trailing
+    else if (pnl <= -0.22) sellFrac = 1; // stop-loss
+    else if (pnl >= 1.5) sellFrac = 1; // take the win
+    else if (pnl >= 0.6 && !meta.partialTaken) sellFrac = 0.5;
+    else if (meta.peakPrice > 0 && price > 0 && pnl > 0.35 && price < meta.peakPrice * 0.75) sellFrac = 1; // trailing
     else if (meta.filler && heldSlots > 300) sellFrac = 1;
-    else if (heldSlots > 6000 && pnl < 0.25) sellFrac = 1; // time stop
+    else if (heldSlots > 2500 && pnl < 0.15) sellFrac = 1; // time stop
     else if (c && c.sellVol > c.buyVol * 1.6 && c.sellVol > 0.5 * LAMPORTS && pnl < 0.1) sellFrac = 1;
     if (sellFrac > 0) {
       const amt = sellFrac >= 1 ? pos.tokens : pos.tokens / 2n;
@@ -235,13 +236,13 @@ function decide(msg: any): Order[] {
     const needFillers = roundTripped.size + held.size < 24 && elapsed > WINDOW_SLOTS * 0.35;
     const ranked = [...coins.values()]
       .map((c) => ({ c, s: score(c, slot) }))
-      .filter((x) => x.s > 0 && !held.has(x.c.mint) && !pendingBuy.has(x.c.mint))
+      .filter((x) => x.s > 0 && !held.has(x.c.mint) && !pendingBuy.has(x.c.mint) && !roundTripped.has(x.c.mint))
       .sort((a, b) => b.s - a.s || (a.c.mint < b.c.mint ? -1 : 1));
     for (const { c, s } of ranked) {
       if (orders.length >= MAX_ORDERS) break;
       if (held.size + pendingBuy.size >= MAX_POSITIONS) break;
-      const tier = s > 4.2 ? 0.30 : s > 3.4 ? 0.20 : s > 2.6 ? 0.12 : 0.06;
-      let size = Math.min(tier * LAMPORTS, cash * 0.08, c.realReserve * 0.009);
+      const tier = s > 4.2 ? 0.15 : s > 3.4 ? 0.10 : s > 2.6 ? 0.06 : 0.03;
+      let size = Math.min(tier * LAMPORTS, cash * 0.04, c.realReserve * 0.009);
       if (size < MIN_ROUNDTRIP) continue;
       orders.push(buyOrder(c.mint, size));
       pendingBuy.set(c.mint, slot);
