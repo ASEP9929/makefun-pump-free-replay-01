@@ -211,10 +211,10 @@ function decide(msg: any): Order[] {
     let sellFrac = 0;
     if (flatten || c?.complete || c?.creatorSold) sellFrac = 1;
     else if (c && c.dumpSlot >= 0 && slot - c.dumpSlot < 30) sellFrac = 1;
-    else if (pnl <= -0.18) sellFrac = 1; // stop-loss
-    else if (pnl >= 2.5) sellFrac = 1; // take the win
-    else if (pnl >= 1.0 && !meta.partialTaken) sellFrac = 0.5;
-    else if (meta.peakPrice > 0 && price > 0 && pnl > 0.5 && price < meta.peakPrice * 0.70) sellFrac = 1; // trailing
+    else if (pnl <= -0.20) sellFrac = 1; // stop-loss
+    else if (pnl >= 2.0) sellFrac = 1; // take the win
+    else if (pnl >= 0.8 && !meta.partialTaken) sellFrac = 0.5;
+    else if (meta.peakPrice > 0 && price > 0 && pnl > 0.4 && price < meta.peakPrice * 0.72) sellFrac = 1; // trailing
     else if (meta.filler && heldSlots > 300) sellFrac = 1;
     else if (heldSlots > 2500 && pnl < 0.15) sellFrac = 1; // time stop
     else if (c && c.sellVol > c.buyVol * 1.6 && c.sellVol > 0.5 * LAMPORTS && pnl < 0.1) sellFrac = 1;
@@ -241,7 +241,7 @@ function decide(msg: any): Order[] {
     for (const { c, s } of ranked) {
       if (orders.length >= MAX_ORDERS) break;
       if (held.size + pendingBuy.size >= MAX_POSITIONS) break;
-      const tier = s > 4.2 ? 0.20 : s > 3.4 ? 0.12 : s > 2.6 ? 0.06 : 0.03;
+      const tier = s > 4.2 ? 0.12 : s > 3.4 ? 0.08 : s > 2.6 ? 0.05 : 0.03;
       let size = Math.min(tier * LAMPORTS, cash * 0.04, c.realReserve * 0.009);
       if (size < MIN_ROUNDTRIP) continue;
       orders.push(buyOrder(c.mint, size));
